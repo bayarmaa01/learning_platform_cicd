@@ -1,0 +1,27 @@
+# Maven
+target/
+*.class
+*.jar
+*.war
+*.ear
+
+# Node
+node_modules/
+
+# Docker
+*.log
+.dockerignore
+
+# IDE
+.vscode/
+.idea/
+
+# Helm
+charts/learning-app/charts/
+charts/learning-app/tmp/
+
+# OS
+.DS_Store
+Thumbs.db
+
+.venv/

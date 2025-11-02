@@ -1,0 +1,15 @@
+apiVersion: v2
+name: learning-app
+description: Helm chart for a sample Learning Platform application
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+
+# Optional enhancements
+home: https://github.com/bayarmaa01/learning-app
+maintainers:
+  - name: Bayarmaa
+    email: b.bayarmaa0321@gmail.com
+sources:
+  - https://github.com/bayarmaa01/learning-app
+icon: https://raw.githubusercontent.com/helm/helm/main/docs/imgs/helm.svg

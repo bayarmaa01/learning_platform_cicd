@@ -1,0 +1,47 @@
+name: CI Build and Docker Push
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Build with Maven
+        run: mvn -B -DskipTests clean package
+
+      - name: Build Docker image
+        run: docker build -t learning-app:github-${{ github.run_number }} .
+
+      - name: Login to Amazon ECR
+        if: github.ref == 'refs/heads/main'
+        uses: aws-actions/amazon-ecr-login@v2
+
+      - name: Push image to ECR
+        if: github.ref == 'refs/heads/main'
+        run: |
+          aws ecr create-repository --repository-name learning-app --region ap-south-1 || true
+          docker tag learning-app:github-${{ github.run_number }} ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.ap-south-1.amazonaws.com/learning-app:github-${{ github.run_number }}
+          docker push ${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.ap-south-1.amazonaws.com/learning-app:github-${{ github.run_number }}
+
+      - name: Deploy to EKS (optional)
+        if: github.ref == 'refs/heads/main'
+        run: |
+          aws eks update-kubeconfig --region ap-south-1 --name learning-cluster
+          helm upgrade --install learning-app ./charts/learning-app \
+            --set image.repository=${{ secrets.AWS_ACCOUNT_ID }}.dkr.ecr.ap-south-1.amazonaws.com/learning-app \
+            --set image.tag=github-${{ github.run_number }} \
+            --namespace dev --create-namespace

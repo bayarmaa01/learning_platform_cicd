@@ -1,0 +1,16 @@
+replicaCount: 2
+
+image:
+  repository: "<aws_account_id>.dkr.ecr.<region>.amazonaws.com/learning-app"
+  tag: "0.1.0"
+  pullPolicy: IfNotPresent
+
+service:
+  type: ClusterIP
+  port: 8080
+
+resources: {}
+
+# required so Helm IntelliSense won't complain
+nameOverride: ""
+fullnameOverride: ""

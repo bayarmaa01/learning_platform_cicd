@@ -1,0 +1,6 @@
+skip_list:
+  - fqcn[action-core]
+  - yaml[truthy]
+  - var-naming[no-role-prefix]
+  - command-instead-of-module
+  - risky-shell-pipe

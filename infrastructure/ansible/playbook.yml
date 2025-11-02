@@ -1,0 +1,10 @@
+---
+- name: Setup Jenkins and Kubernetes tools
+  hosts: servers
+  become: true
+  vars:
+    common_docker_users:
+      - ubuntu
+
+  roles:
+    - common

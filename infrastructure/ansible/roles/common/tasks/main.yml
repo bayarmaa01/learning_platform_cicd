@@ -1,0 +1,132 @@
+---
+# infrastructure/ansible/roles/common/tasks/main.yml
+
+- name: Ensure apt cache is up-to-date
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+
+- name: Install required packages
+  ansible.builtin.apt:
+    name:
+      - apt-transport-https
+      - ca-certificates
+      - curl
+      - gnupg
+      - lsb-release
+      - unzip
+      - git
+      - jq
+    state: present
+    update_cache: false
+
+- name: Install Docker (package)
+  ansible.builtin.apt:
+    name: docker.io
+    state: present
+
+- name: Ensure docker service is running and enabled
+  ansible.builtin.service:
+    name: docker
+    state: started
+    enabled: true
+
+- name: Add users to docker group
+  ansible.builtin.user:
+    name: "{{ item }}"
+    groups: docker
+    append: true
+  loop: "{{ common_docker_users | default(['ubuntu']) }}"
+
+- name: Check if AWS CLI v2 is installed
+  ansible.builtin.stat:
+    path: /usr/local/bin/aws
+  register: common_awscli_check
+
+- name: Download AWS CLI v2 archive
+  ansible.builtin.get_url:
+    url: "https://awscli.amazonaws.com/awscli-exe-linux-x86_64.zip"
+    dest: /tmp/awscliv2.zip
+    mode: '0644'
+  when: not common_awscli_check.stat.exists
+
+- name: Unpack AWS CLI archive
+  ansible.builtin.unarchive:
+    src: /tmp/awscliv2.zip
+    dest: /tmp
+    remote_src: true
+  when: not common_awscli_check.stat.exists
+
+- name: Install AWS CLI v2 binary
+  ansible.builtin.command: /tmp/aws/install -i /usr/local/aws -b /usr/local/bin
+  args:
+    creates: /usr/local/bin/aws
+  when: not common_awscli_check.stat.exists
+
+- name: Check if kubectl is installed
+  ansible.builtin.stat:
+    path: /usr/local/bin/kubectl
+  register: common_kubectl_check
+
+- name: Download stable kubectl version file
+  ansible.builtin.get_url:
+    url: "https://dl.k8s.io/release/stable.txt"
+    dest: /tmp/kubectl-stable.txt
+    mode: '0644'
+  when: not common_kubectl_check.stat.exists
+
+- name: Read stable kubectl version
+  ansible.builtin.slurp:
+    src: /tmp/kubectl-stable.txt
+  register: common_kubectl_version_content
+  when: not common_kubectl_check.stat.exists
+
+- name: Set kubectl_version fact
+  ansible.builtin.set_fact:
+    common_kubectl_version: "{{ (common_kubectl_version_content.content | b64decode).strip() }}"
+  when: not common_kubectl_check.stat.exists
+
+- name: Download kubectl binary
+  ansible.builtin.get_url:
+    url: "https://dl.k8s.io/release/{{ common_kubectl_version }}/bin/linux/amd64/kubectl"
+    dest: /usr/local/bin/kubectl
+    mode: '0755'
+  when: not common_kubectl_check.stat.exists
+
+- name: Ensure kubectl is executable (redundant guard)
+  ansible.builtin.file:
+    path: /usr/local/bin/kubectl
+    mode: '0755'
+  when: not common_kubectl_check.stat.exists
+
+- name: Check if Helm is installed
+  ansible.builtin.stat:
+    path: /usr/local/bin/helm
+  register: common_helm_check
+
+- name: Download Helm install script
+  ansible.builtin.get_url:
+    url: "https://raw.githubusercontent.com/helm/helm/main/scripts/get-helm-3"
+    dest: /tmp/get-helm-3.sh
+    mode: '0755'
+  when: not common_helm_check.stat.exists
+
+- name: Run Helm install script
+  ansible.builtin.command: /tmp/get-helm-3.sh
+  args:
+    creates: /usr/local/bin/helm
+  when: not common_helm_check.stat.exists
+
+- name: Clean temporary AWS CLI archive
+  ansible.builtin.file:
+    path: /tmp/awscliv2.zip
+    state: absent
+  when: common_awscli_check is defined
+
+- name: Ensure pip and python3 venv present (optional, for some tasks)
+  ansible.builtin.apt:
+    name:
+      - python3-pip
+      - python3-venv
+    state: present
+  when: ansible_facts['os_family'] == 'Debian'
